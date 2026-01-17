@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-br"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<head>
+  <meta charset="UTF-8">
+  <!-- CSS Global -->
+  <link rel="stylesheet" th:href="@{/css/success-page.css}"/>
+  <link rel="stylesheet" th:href="@{/css/modal.css}"/>
+
+  <!-- O título pode ser sobrescrito pela página filha -->
+  <title layout:title-pattern="$CONTENT_TITLE">Autorização</title>
+</head>
+
+<!-- Atributos globais de dados -->
+<body th:attr="data-logged-user-id=${loggedUserId},
+               data-consent-id=${consentEntityId},
+               data-redirect-uri=${redirect_uri ?: ''}">
+
+<header class="header">
+  <img class="logo-genericbank" th:src="@{/imagens/logo_branca.png}" alt="Logo GenericBank">
+  <img class="logo-open-finance" th:src="@{/imagens/open_finance_logo_branca.png}" alt="Logo Open Finance">
+</header>
+
+<main class="container">
+  <!-- AQUI É O PULO DO GATO: -->
+  <!-- As páginas filhas vão injetar o conteúdo aqui -->
+  <div layout:fragment="content"></div>
+</main>
+
+<!-- ===============================
+     MODAIS GLOBAIS (Compartilhados entre versões)
+     =============================== -->
+<div id="modalCancellation" class="modal">
+  <div class="modal-content" id="modal-cancelamento-content">
+    <h3 class="modal-title">Atenção</h3>
+    <p class="modal-text">Deseja cancelar essa transação?</p>
+    <p class="modal-text">Ao cancelar, o pagamento não será realizado.</p>
+    <div class="modal-buttons">
+      <button class="botao botao-rejeitar buttonBack">Voltar</button>
+      <button id="confirmarCancelamento" class="botao botao-aceitar validar-token">Sim, cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmTokenModal" class="modal">
+  <div class="modal-content">
+    <h3 class="modal-title">Token de confirmação</h3>
+    <p class="modal-text">Para validar a operação digite o token GenericBank.</p>
+    <div class="token-input-group" id="tokenInputGroup"></div>
+    <div class="modal-buttons">
+      <button class="botao botao-rejeitar buttonBack">Voltar</button>
+      <button id="confirmToken" class="botao botao-aceitar validar-token">Sim, aprovar</button>
+    </div>
+    <p id="mensagem-erro-token" class="mensagem-erro" style="display: none;"></p>
+  </div>
+</div>
+
+<div id="loading">
+  <div class="spinner"></div>
+</div>
+
+<!-- Scripts Globais -->
+<script th:src="@{/js/modal-manager.js}"></script>
+<script th:src="@{/js/success-page.js}"></script>
+<script th:src="@{/js/currency-formatter.js}"></script>
+
+<!-- Script específico da página filha (opcional) -->
+<th:block layout:fragment="page-scripts"></th:block>
+
+</body>
+</html>

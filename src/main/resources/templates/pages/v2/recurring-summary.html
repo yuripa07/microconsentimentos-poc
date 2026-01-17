@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-br"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/base-layout}">
+
+<head>
+    <title>Pix Automático</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <!-- Note como esse HTML é limpo, só tem coisa de recorrência -->
+    <div class="page-title">Autorizar Pix Automático (V2)</div>
+
+    <section class="summary-section">
+        <h3>Detalhes da Recorrência</h3>
+        <table class="summary-table">
+            <tbody>
+            <tr>
+                <th>Periodicidade</th>
+                <td th:text="${periodicidade}"></td>
+            </tr>
+            <tr>
+                <th>Tipo</th>
+                <td>Recorrente</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <div class="container-buttons">
+        <button class="btn-cancel">Cancelar</button>
+        <button class="btn-confirm">Confirmar Recorrência</button>
+    </div>
+</div>
+</body>
+</html>

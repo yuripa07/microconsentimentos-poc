@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" th:href="@{/css/success-page.css}"/>
+    <link rel="stylesheet" th:href="@{/css/modal.css}"/>
+    <title th:if="${isRecurringConsent and hasSweepingConfiguration}">Autorizar transferências inteligentes</title>
+    <title th:if="${isRecurringConsent and hasAutomaticConfiguration}">Autorizar Pix Automático</title>
+    <title th:if="${!isRecurringConsent or (!hasSweepingConfiguration and !hasAutomaticConfiguration)}">Resumo da
+        Transação</title>
+</head>
+<body th:attr="data-logged-user-id=${loggedUserId},
+               data-consent-id=${consentEntityId},
+               data-available-approvers=${availableApproversJson},
+               data-show-selectors=${showSelectors},
+               data-pcmok=${pcmok},
+               data-should-show-success-modal=${shouldShowSuccessModal ?: false},
+               data-redirect-uri=${redirect_uri ?: ''},
+               data-disable-redirect=${disableRedirect ?: false},
+               data-approval-scenario=${approvalScenario ?: ''},
+               data-approval-message=${approvalMessage ?: ''},
+               data-payer-name=${payerName},
+               data-message-type=${messageType ?: ''},
+               data-has-sweeping-configuration=${hasSweepingConfiguration},
+               data-is-recurring-consent=${isRecurringConsent}">
+
+<header class="header">
+    <img class="logo-genericbank" th:src="@{/imagens/logo_branca.png}">
+    <img class="logo-open-finance" th:src="@{/imagens/open_finance_logo_branca.png}">
+</header>
+
+<main class="container">
+    <div class="page-title" th:if="${isRecurringConsent and hasSweepingConfiguration}">Autorizar transferências
+        inteligentes
+    </div>
+    <div class="page-title" th:if="${isRecurringConsent and hasAutomaticConfiguration}">Autorizar Pix Automático</div>
+    <div class="page-title"
+         th:if="${!isRecurringConsent or (!hasSweepingConfiguration and !hasAutomaticConfiguration)}">Resumo da
+        transação
+    </div>
+
+    <!-- Aviso informativo para transferências inteligentes, pagamentos V5 & multiplos aprovadores-->
+    <div th:if="${(isRecurringConsent and (hasSweepingConfiguration or hasAutomaticConfiguration) or isPaymentConsentV5)}" class="important-notice">
+
+        <!-- Aviso específico para Sweeping -->
+        <p th:if="${hasSweepingConfiguration}">
+            As transferências inteligentes apenas serão autorizadas para contas do mesmo titular.
+        </p>
+
+        <!-- Aviso de prazo para múltiplos aprovadores -->
+        <p th:if="${((showSelectors ?: false) || (pcmok ?: false)) && ((hasSweepingConfiguration ?: false) || (hasAutomaticConfiguration ?: false) || (isPaymentConsentV5 ?: false))}"
+           th:with="dateString=${approvalDueDate}"
+           th:text="|A transação só será concluída após a autorização dos demais aprovadores. Os aprovadores têm até ${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)} às 23:59 para autorizar. Após essa data, uma nova ordem de pagamento deverá ser feita.|">
+        </p>
+
+    </div>
+
+    <!-- ===============================
+     SEÇÃO PAGANDO AGORA (PIX AUTOMÁTICO)
+     =============================== -->
+    <section class="summary-section" th:if="${isRecurringConsent and hasAutomaticConfiguration and consentRecurringPayment?.recurringConfiguration?.automatic?.firstPayment?.amount != null}">
+        <h3>Pagando agora</h3>
+        <table class="summary-table">
+            <tbody>
+            <!-- Valor -->
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.automatic?.firstPayment?.amount != null}">
+                <th>Valor</th>
+                <td class="currency-value" th:text="${consentRecurringPayment.recurringConfiguration.automatic.firstPayment.amount}"></td>
+            </tr>
+
+            <!-- Data do pagamento -->
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.automatic?.firstPayment?.date != null}">
+                <th>Data do pagamento</th>
+                <td>
+                <span th:with="dateString=${consentRecurringPayment.recurringConfiguration.automatic.firstPayment.date}"
+                      th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                </span>
+                </td>
+            </tr>
+
+            <!-- Descrição -->
+            <tr th:if="${consentRecurringPayment?.additionalInformation != null}">
+                <th>Descrição</th>
+                <td th:text="${consentRecurringPayment.additionalInformation}"></td>
+            </tr>
+
+            <!-- Identificador da Cobrança -->
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.automatic?.contractId != null}">
+                <th>Código do cliente</th>
+                <td th:text="${consentRecurringPayment.recurringConfiguration.automatic.contractId}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+         SEÇÃO DE TRANSAÇÃO (UNIFICADA)
+         =============================== -->
+    <section class="summary-section">
+        <!-- Título dinâmico baseado no tipo -->
+        <h3 th:if="${isPaymentConsent != null and isPaymentConsent}">Transação</h3>
+        <h3 th:if="${isRecurringConsent != null and hasAutomaticConfiguration != null and isRecurringConsent and hasAutomaticConfiguration}">
+            Autorização do Pix Automático</h3>
+        <h3 th:if="${isRecurringConsent != null and hasSweepingConfiguration != null and isRecurringConsent and hasSweepingConfiguration}">
+            Autorização</h3>
+
+        <table class="summary-table">
+            <tbody>
+            <!-- Data de criação do consentimento (comum a todos) -->
+            <tr th:if="${isPaymentConsent and debtorAccount != null and debtorAccount.number != null}">
+                <th>Número da conta</th>
+                <td th:text="${debtorAccount.number}"></td>
+            </tr>
+
+            <tr th:if="${isPaymentConsent and consentPayment != null and consentPayment.amount != null}">
+                <th>Valor</th>
+                <td class="currency-value" th:text="${consentPayment.amount}"></td>
+            </tr>
+
+            <tr th:if="${isPaymentConsentV5 and consentPayment != null and isScheduledPayment and consentPayment.schedule.additionalInformation != null}">
+                <th>Descrição</th>
+                <td th:text="${consentPayment.schedule.additionalInformation}"></td>
+            </tr>
+
+            <tr th:if="${isPaymentConsent and consentPayment != null and consentPayment.type != null}">
+                <th>Tipo de pagamento</th>
+                <td th:text="${consentPayment.type}"></td>
+            </tr>
+
+            <!-- Conta debitada (comum a todos os tipos) -->
+            <tr>
+                <th class="label-coluna">Conta debitada</th>
+                <td>
+                    <div th:if="${conta_selecionada != null}" class="conta-fixa">
+                        <span th:text="|Conta corrente ${conta_selecionada.number.substring(0,conta_selecionada.number.length()-1)}-${conta_selecionada.number.substring(conta_selecionada.number.length()-1)}|"></span>
+                    </div>
+
+                    <div th:if="${contas_disponiveis != null}">
+                        <select id="debtorAccountSelect" name="conta_debitada" class="form-select">
+                            <option value="">Selecione a conta</option>
+                            <option th:each="conta : ${contas_disponiveis}"
+                                    th:value="${conta.number}"
+                                    th:text="|Conta corrente ${conta.number.substring(0,conta.number.length()-1)}-${conta.number.substring(conta.number.length()-1)}|">
+                            </option>
+                        </select>
+
+                        <script th:inline="javascript">
+                            window.contasDisponiveis = [[${contas_disponiveis}]];
+                        </script>
+                    </div>
+
+                    <input type="hidden" id="consent_id" th:value="${consentId}"/>
+                    <input type="hidden" id="cod_usuario" th:value="${codUsuario}"/>
+                </td>
+            </tr>
+
+            <!-- Aprovadores (comum a todos os tipos) -->
+            <div th:data-show-selectors="${showSelectors != null}">
+                <tr id="aprovador1Row" style="display: none;">
+                    <th class="label-coluna">Aprovador 1:</th>
+                    <td>
+                        <label for="aprovador1" class="label-approvers">Selecione o(s) assinante(s) para a múltipla
+                            alçada:</label><br/>
+                        <select id="aprovador1" th:name="aprovador1">
+                            <option value="">Selecione</option>
+                            <option th:each="aprovador : ${availableApprovers}"
+                                    th:value="${aprovador.cpf}"
+                                    th:text="${aprovador.name}">
+                            </option>
+                        </select>
+                    </td>
+                </tr>
+
+                <tr id="aprovador2Row" style="display: none;">
+                    <th class="label-coluna">Aprovador 2:</th>
+                    <td>
+                        <label for="aprovador2" class="label-approvers">Selecione o(s) assinante(s) para a múltipla
+                            alçada:</label><br/>
+                        <select id="aprovador2" th:name="aprovador2" disabled>
+                            <option value="">Selecione</option>
+                            <option th:each="aprovador : ${availableApprovers}"
+                                    th:value="${aprovador.cpf}"
+                                    th:text="${aprovador.name}">
+                            </option>
+                        </select>
+                    </td>
+                </tr>
+            </div>
+
+            <!-- CAMPOS ESPECÍFICOS PARA RECURRING AUTOMÁTICO -->
+            <tr th:if="${isRecurringConsent and hasAutomaticConfiguration}">
+                <th>Valor da recorrência</th>
+                <td class="currency-value" th:text="${consentRecurringPayment?.recurringConfiguration?.automatic?.fixedAmount != null ? consentRecurringPayment.recurringConfiguration.automatic.fixedAmount : '-'}"></td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasAutomaticConfiguration}">
+                <th>Limite por transação</th>
+                <td class="currency-value" th:text="${consentRecurringPayment?.recurringConfiguration?.automatic?.maximumVariableAmount != null ? consentRecurringPayment.recurringConfiguration.automatic.maximumVariableAmount : '-'}"></td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.automatic?.interval != null}">
+                <th>Periodicidade</th>
+                <td th:text="${consentRecurringPayment.recurringConfiguration.automatic.interval}"></td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.automatic?.firstPayment?.remittanceInformation != null}">
+                <th>Descrição</th>
+                <td th:text="${consentRecurringPayment.recurringConfiguration.automatic.firstPayment.remittanceInformation}"></td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.automatic?.firstPayment?.type != null}">
+                <th>Tipo pagamento</th>
+                <td>Pix Automático</td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.automatic?.referenceStartDate != null}">
+                <th>Data prevista do primeiro pagamento</th>
+                <td>
+                <span th:with="dateString=${consentRecurringPayment.recurringConfiguration.automatic.referenceStartDate}"
+                      th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                </span>
+                </td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasAutomaticConfiguration and creationDateTime != null}">
+                <th>Data do início da autorização</th>
+                <td>
+                <span th:with="dateString=${creationDateTime}"
+                      th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                </span>
+                </td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasAutomaticConfiguration}">
+                <th>Data de expiração</th>
+                <td>
+                 <span th:if="${expirationDateTime != null}"
+                       th:with="dateString=${expirationDateTime}"
+                       th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                  </span>
+                    <span th:unless="${expirationDateTime != null}">-</span>
+                </td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasAutomaticConfiguration and organisationName != null}">
+                <th>Iniciadora</th>
+                <td th:text="${organisationName}"></td>
+            </tr>
+
+            <!-- CAMPOS ESPECÍFICOS PARA TRANSFERÊNCIAS INTELIGENTES -->
+            <tr th:if="${isRecurringConsent and hasSweepingConfiguration and consentRecurringPayment?.additionalInformation != null}">
+                <th>Descrição</th>
+                <td th:text="${consentRecurringPayment.additionalInformation}"></td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasSweepingConfiguration}">
+                <th>Tipo pagamento</th>
+                <td>Pix</td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasSweepingConfiguration and consentRecurringPayment?.recurringConfiguration?.sweeping?.startDateTime != null}">
+                <th>Data do início da autorização</th>
+                <td>
+                    <span th:with="dateString=${consentRecurringPayment.recurringConfiguration.sweeping.startDateTime}"
+                          th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                    </span>
+                </td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasSweepingConfiguration and expirationDateTime != null}">
+                <th>Data da expiração</th>
+                <td>
+                    <span th:with="dateString=${expirationDateTime}"
+                          th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                    </span>
+                </td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasSweepingConfiguration and consentId != null}">
+                <th>Identificador da autorização</th>
+                <td th:with="parts=${#strings.listSplit(consentId, ':')}"
+                    th:text="${parts[parts.size() - 1]}"></td>
+            </tr>
+
+            <tr th:if="${isRecurringConsent and hasSweepingConfiguration and organisationName != null}">
+                <th>Iniciadora</th>
+                <td th:text="${organisationName}"></td>
+            </tr>
+
+            <!-- 6º - Data de criação (comum a todos) -->
+            <tr th:if="${isPaymentConsent and creationDateTime != null}">
+                <th>Data de criação</th>
+                <td>
+                    <span th:with="dateString=${creationDateTime}"
+                          th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                    </span>
+                </td>
+            </tr>
+
+            <tr th:if="${isPaymentConsent and expirationDateTime != null}">
+                <th>Data de expiração</th>
+                <td>
+                    <span th:with="dateString=${expirationDateTime}"
+                          th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                    </span>
+                </td>
+            </tr>
+
+            <!-- 7º - Datas das Recorrências (somente para isScheduledPayment) -->
+            <tr th:if="${isPaymentConsent and isScheduledPayment}">
+                <th>Datas das Recorrências</th>
+                <td>
+                    <!-- 1. Pagamento Semanal (prioridade máxima) -->
+                    <span th:if="${consentPayment?.schedule?.weekly?.dayOfWeek != null}">
+                     Pagamento semanal -
+                     <span th:text="${#strings.replace(#strings.replace(#strings.toLowerCase(consentPayment.schedule.weekly.dayOfWeek), '_', '-'), #strings.substring(#strings.toLowerCase(consentPayment.schedule.weekly.dayOfWeek), 0, 1), #strings.toUpperCase(#strings.substring(consentPayment.schedule.weekly.dayOfWeek, 0, 1)))}"></span>
+                    </span>
+
+                    <!-- 2. Pagamento Mensal -->
+                    <span th:if="${consentPayment?.schedule?.weekly?.dayOfWeek == null and
+                                   consentPayment?.schedule?.monthly?.dayOfMonth != null}">
+                        Pagamento mensal - Dia <span th:text="${consentPayment.schedule.monthly.dayOfMonth}"></span>
+                    </span>
+
+                    <!-- 3. Pagamento Único com Data -->
+                    <span th:if="${consentPayment?.schedule?.weekly?.dayOfWeek == null and
+                                   consentPayment?.schedule?.monthly?.dayOfMonth == null and
+                                   consentPayment?.schedule?.single?.date != null}">
+                        Pagamento único - <span th:text="${consentPayment.schedule.single.date}"></span>
+                    </span>
+
+                    <!-- 4. Pagamento Personalizado -->
+                    <span th:if="${consentPayment?.schedule?.weekly?.dayOfWeek == null and
+                                   consentPayment?.schedule?.monthly?.dayOfMonth == null and
+                                   consentPayment?.schedule?.single?.date == null and
+                                   consentPayment?.schedule?.custom?.dates != null and
+                                   !#lists.isEmpty(consentPayment.schedule.custom.dates)}">
+                        Pagamento personalizado
+                        <button class="summary-recurring-dates__btn-more" onclick="window.openCustomDatesModal()"
+                                type="button">
+                            Ver datas
+                        </button>
+                    </span>
+
+                    <!-- 5. Pagamento Diário -->
+                    <span th:if="${consentPayment?.schedule?.weekly?.dayOfWeek == null and
+                                   consentPayment?.schedule?.monthly?.dayOfMonth == null and
+                                   consentPayment?.schedule?.single?.date == null and
+                                   (consentPayment?.schedule?.custom?.dates == null or #lists.isEmpty(consentPayment.schedule.custom.dates)) and
+                                   consentPayment?.schedule?.daily != null}">
+                        Pagamento diário
+                    </span>
+
+                    <!-- 6. Fallback Genérico (apenas quando NENHUM tipo está definido) -->
+                    <span th:if="${consentPayment?.schedule?.weekly?.dayOfWeek == null and
+                                   consentPayment?.schedule?.monthly?.dayOfMonth == null and
+                                   consentPayment?.schedule?.single?.date == null and
+                                   (consentPayment?.schedule?.custom?.dates == null or #lists.isEmpty(consentPayment.schedule.custom.dates)) and
+                                   consentPayment?.schedule?.daily == null}">
+                        Pagamento agendado
+                    </span>
+                </td>
+            </tr>
+
+            <!-- 8º - Data de pagamento -->
+            <tr th:if="${isPaymentConsent and consentPayment != null and consentPayment.date != null}">
+                <th>Data de pagamento</th>
+                <td>
+                <span th:with="dateString=${consentPayment.date}"
+                      th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                </span>
+                </td>
+            </tr>
+
+            <!-- 9º - Iniciadora -->
+            <tr th:if="${isPaymentConsentV5 and organisationName != null}">
+                <th>Iniciadora</th>
+                <td th:text="${organisationName}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+      MEUS LIMITES TRANSACIONAIS (SWEEPING)
+      =============================== -->
+    <section id="sweeping-limits-section" class="summary-section" th:if="${isRecurringConsent and hasSweepingConfiguration}">
+        <h3>Meus limites transacionais</h3>
+        <table class="summary-table">
+            <tbody>
+
+            <!-- Limites Globais -->
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.totalAllowedAmount != null}">
+                <th>Limite global</th>
+                <td class="currency-value" th:text="${consentRecurringPayment.recurringConfiguration.sweeping.totalAllowedAmount}"></td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.transactionLimit != null}">
+                <th>Limite por transação</th>
+                <td class="currency-value" th:text="${consentRecurringPayment.recurringConfiguration.sweeping.transactionLimit}"></td>
+            </tr>
+
+            <!-- Limites Diários -->
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.periodicLimits?.day?.transactionLimit != null}">
+                <th>Limite diário</th>
+                <td class="currency-value" th:text="${consentRecurringPayment.recurringConfiguration.sweeping.periodicLimits.day.transactionLimit}"></td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.periodicLimits?.day?.quantityLimit != null}">
+                <th>Quantidade máxima de transações diárias</th>
+                <td th:text="${consentRecurringPayment.recurringConfiguration.sweeping.periodicLimits.day.quantityLimit}"></td>
+            </tr>
+
+            <!-- Limites Semanais -->
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.periodicLimits?.week?.transactionLimit != null}">
+                <th>Limite semanal</th>
+                <td class="currency-value" th:text="${consentRecurringPayment.recurringConfiguration.sweeping.periodicLimits.week.transactionLimit}"></td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.periodicLimits?.week?.quantityLimit != null}">
+                <th>Quantidade máxima de transações semanais</th>
+                <td th:text="${consentRecurringPayment.recurringConfiguration.sweeping.periodicLimits.week.quantityLimit}"></td>
+            </tr>
+
+            <!-- Limites Mensais -->
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.periodicLimits?.month?.transactionLimit != null}">
+                <th>Limite mensal</th>
+                <td class="currency-value" th:text="${consentRecurringPayment.recurringConfiguration.sweeping.periodicLimits.month.transactionLimit}"></td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.periodicLimits?.month?.quantityLimit != null}">
+                <th>Quantidade máxima de transações mensais</th>
+                <td th:text="${consentRecurringPayment.recurringConfiguration.sweeping.periodicLimits.month.quantityLimit}"></td>
+            </tr>
+
+            <!-- Limites Anuais -->
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.periodicLimits?.year?.transactionLimit != null}">
+                <th>Limite anual</th>
+                <td class="currency-value" th:text="${consentRecurringPayment.recurringConfiguration.sweeping.periodicLimits.year.transactionLimit}"></td>
+            </tr>
+
+            <tr th:if="${consentRecurringPayment?.recurringConfiguration?.sweeping?.periodicLimits?.year?.quantityLimit != null}">
+                <th>Quantidade máxima de transações anuais</th>
+                <td th:text="${consentRecurringPayment.recurringConfiguration.sweeping.periodicLimits.year.quantityLimit}"></td>
+            </tr>
+
+            <tr id="empty-limits-message" style="display: none;">
+                <th>Sem limites de transferência</th>
+                <td>-</td>
+            </tr>
+
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+     INFORMAÇÕES DO RECEBEDOR (AUTOMATIC E OUTROS - NÃO SWEEPING)
+     =============================== -->
+    <section class="summary-section"
+             th:each="creditor, it : ${creditors}"
+             th:if="${!(isRecurringConsent and hasSweepingConfiguration)}">
+        <h3 th:if="${isRecurringConsent and hasAutomaticConfiguration}">Informações do recebedor</h3>
+        <h3 th:if="${!isRecurringConsent or !hasAutomaticConfiguration}">Informações do recebedor</h3>
+        <table class="summary-table">
+            <tbody>
+            <tr>
+                <th>Nome</th>
+                <td th:text="${creditor.name}"></td>
+            </tr>
+            <tr>
+                <th>CPF/CNPJ</th>
+                <td>
+                    <span th:if="${creditor.cpfCnpj != null and (creditor.cpfCnpj.contains('*') or creditor.cpfCnpj.contains('.') or creditor.cpfCnpj.contains('-'))}"
+                          th:text="${creditor.cpfCnpj}">
+                    </span>
+
+                    <span th:if="${creditor.cpfCnpj != null and !(creditor.cpfCnpj.contains('*') or creditor.cpfCnpj.contains('.') or creditor.cpfCnpj.contains('-'))}">
+                         <span th:if="${creditor.cpfCnpj != null and creditor.cpfCnpj.length() == 11}"
+                               th:text="${creditor.cpfCnpj.substring(0,3)} + '.' +
+                                       ${creditor.cpfCnpj.substring(3,6)} + '.' +
+                                       ${creditor.cpfCnpj.substring(6,9)} + '-' +
+                                       ${creditor.cpfCnpj.substring(9,11)}">
+                        </span>
+                            <span th:if="${creditor.cpfCnpj != null and creditor.cpfCnpj.length() == 14}"
+                                  th:text="${creditor.cpfCnpj.substring(0,2)} + '.' +
+                                       ${creditor.cpfCnpj.substring(2,5)} + '.' +
+                                       ${creditor.cpfCnpj.substring(5,8)} + '/' +
+                                       ${creditor.cpfCnpj.substring(8,12)} + '-' +
+                                       ${creditor.cpfCnpj.substring(12,14)}">
+                        </span>
+
+                        <!-- Fallback: Tamanho inválido → exibir sem formatação -->
+                        <span th:if="${creditor.cpfCnpj != null and (creditor.cpfCnpj.length() != 11 and creditor.cpfCnpj.length() != 14)}">
+                            <span th:text="${creditor.cpfCnpj}"></span>
+                        </span>
+                    </span>
+                </td>
+            </tr>
+            <!-- ISPB do credor -->
+            <tr th:if="${consentPayment != null and consentPayment.details != null and consentPayment.details.creditorAccount != null and consentPayment.details.creditorAccount.ispb != null}">
+                <th>ISPB</th>
+                <td th:text="${consentPayment.details.creditorAccount.ispb}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+     INFORMAÇÕES DO TITULAR (SWEEPING - COM CONTA SELECIONADA)
+     =============================== -->
+    <section class="summary-section"
+             data-section="owner-info-sweeping"
+             th:if="${isRecurringConsent
+             and hasSweepingConfiguration
+             and owner_name != null}">
+        <h3>Informações do titular</h3>
+        <table class="summary-table">
+            <tbody>
+            <tr>
+                <th>Nome</th>
+                <td data-owner-name th:text="${owner_name}"></td>
+            </tr>
+            <tr>
+                <th>CPF/CNPJ</th>
+                <td data-owner-cpf>
+                    <span th:if="${owner_identification != null and (owner_identification.contains('.') or owner_identification.contains('-'))}"
+                          th:text="${owner_identification}">
+                    </span>
+
+                    <span th:if="${owner_identification != null and !(owner_identification.contains('.') or owner_identification.contains('-'))}">
+                        <span th:if="${owner_identification.length() == 11}"
+                              th:text="${owner_identification.substring(0,3)} + '.' +
+                                       ${owner_identification.substring(3,6)} + '.' +
+                                       ${owner_identification.substring(6,9)} + '-' +
+                                       ${owner_identification.substring(9,11)}">
+                        </span>
+                        <span th:if="${owner_identification.length() == 14}"
+                              th:text="${owner_identification.substring(0,2)} + '.' +
+                                       ${owner_identification.substring(2,5)} + '.' +
+                                       ${owner_identification.substring(5,8)} + '/' +
+                                       ${owner_identification.substring(8,12)} + '-' +
+                                       ${owner_identification.substring(12,14)}">
+                        </span>
+                        <!-- Fallback: Tamanho inválido → exibir sem formatação -->
+                        <span th:if="${owner_identification.length() != 11 and owner_identification.length() != 14}"
+                              th:text="${owner_identification}">
+                        </span>
+                    </span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+         PLACEHOLDER TITULAR (SWEEPING - SEM CONTA SELECIONADA)
+         =============================== -->
+    <section class="summary-section"
+             data-section="owner-placeholder-sweeping"
+             th:if="${isRecurringConsent
+         and hasSweepingConfiguration
+         and owner_name == null}">
+        <h3>Informações do titular</h3>
+        <table class="summary-table">
+            <tbody>
+            <tr>
+                <td colspan="2" style="color: #666; font-style: italic; padding: 20px;">
+                    Por favor, selecione uma conta para ver as informações do titular
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+
+    <!-- ===============================
+     INFORMAÇÕES DO SOLICITANTE (SWEEPING - COM CONTA SELECIONADA)
+     =============================== -->
+    <section class="summary-section"
+             data-section="solicitor-info"
+             th:if="${isRecurringConsent
+            and hasSweepingConfiguration
+            and owner_identification != null
+            and loggedUserId != null
+            and loggedUserId != owner_identification}">
+        <h3>Informações do solicitante</h3>
+        <table class="summary-table">
+            <tbody>
+            <tr>
+                <th>Nome</th>
+                <td data-payer-name th:text="${payerName}"></td>
+            </tr>
+            <tr>
+                <th>CPF</th>
+                <td data-logged-user-cpf>
+                    <span th:if="${loggedUserId != null and (loggedUserId.contains('.') or loggedUserId.contains('-'))}"
+                          th:text="${loggedUserId}"></span>
+                    <span th:if="${loggedUserId != null and !(loggedUserId.contains('.') or loggedUserId.contains('-'))}">
+                    <span th:if="${loggedUserId.length() == 11}"
+                          th:text="${loggedUserId.substring(0,3)} + '.' +
+                                       ${loggedUserId.substring(3,6)} + '.' +
+                                       ${loggedUserId.substring(6,9)} + '-' +
+                                       ${loggedUserId.substring(9,11)}"></span>
+                        <span th:if="${loggedUserId.length() != 11}"
+                              th:text="${loggedUserId}">
+                        </span>
+                    </span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+         PLACEHOLDER SOLICITANTE (SWEEPING - SEM CONTA SELECIONADA)
+         =============================== -->
+    <section class="summary-section"
+             data-section="solicitor-placeholder"
+             th:if="${isRecurringConsent
+             and hasSweepingConfiguration
+             and owner_identification == null}"
+             id="owner-placeholder-sweeping">
+        <h3>Informações do solicitante</h3>
+        <table class="summary-table">
+            <tbody>
+            <tr>
+                <td colspan="2" style="color: #666; font-style: italic; padding: 20px;">
+                    Por favor, selecione uma conta para ver as informações do solicitante
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+         INFORMAÇÕES DO PAGADOR (OUTROS TIPOS - NÃO SWEEPING)
+         =============================== -->
+    <section class="summary-section"
+             th:if="${owner_name != null
+                 and !(isRecurringConsent and hasSweepingConfiguration)}">
+        <h3 th:if="${isRecurringConsent and hasAutomaticConfiguration}">Informações do pagador</h3>
+        <h3 th:if="${!isRecurringConsent or (!hasAutomaticConfiguration)}">Informações do pagador</h3>
+        <table class="summary-table">
+            <tbody>
+            <tr>
+                <th>Nome</th>
+                <td data-owner-name th:text="${owner_name}"></td>
+            </tr>
+            <tr>
+                <th>CPF/CNPJ</th>
+                <td data-owner-cpf>
+                    <span th:if="${owner_identification != null and (owner_identification.contains('.') or owner_identification.contains('-'))}"
+                          th:text="${owner_identification}"></span>
+                    <span th:if="${owner_identification != null and !(owner_identification.contains('.') or owner_identification.contains('-'))}">
+                <span th:if="${owner_identification.length() == 11}"
+                      th:text="${owner_identification.substring(0,3)} + '.' +
+                               ${owner_identification.substring(3,6)} + '.' +
+                               ${owner_identification.substring(6,9)} + '-' +
+                               ${owner_identification.substring(9,11)}"> </span>
+                <span th:if="${owner_identification.length() == 14}"
+                      th:text="${owner_identification.substring(0,2)} + '.' +
+                               ${owner_identification.substring(2,5)} + '.' +
+                               ${owner_identification.substring(5,8)} + '/' +
+                               ${owner_identification.substring(8,12)} + '-' +
+                               ${owner_identification.substring(12,14)}"></span>
+                <span th:if="${owner_identification.length() != 11 and owner_identification.length() != 14}"
+                      th:text="${owner_identification}">
+                </span>
+            </span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+         PLACEHOLDER PAGADOR (OUTROS TIPOS SEM CONTA SELECIONADA)
+         =============================== -->
+    <section class="summary-section"
+             data-section="owner-placeholder"
+             th:if="${!isRecurringConsent
+         and owner_name == null}">
+        <h3 th:if="${isRecurringConsent and hasAutomaticConfiguration}">Informações do pagador</h3>
+        <h3 th:if="${!isRecurringConsent or (!hasAutomaticConfiguration)}">Informações do pagador</h3>
+        <table class="summary-table">
+            <tbody>
+            <tr>
+                <td colspan="2" style="color: #666; font-style: italic; padding: 20px;">
+                    Por favor, selecione uma conta para ver as informações do pagador
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- ===============================
+         AVISO IMPORTANTE
+         =============================== -->
+    <div class="important-notice">
+        <h4>Importante</h4>
+
+        <!-- Aviso para Transferências Inteligentes (Sweeping) ou Pagamentos V5 -->
+        <p th:if="${(isRecurringConsent and hasSweepingConfiguration) or isPaymentConsentV5}">
+            Em caso de conta com múltiplos aprovadores, a autorização será confirmada após aprovação dos demais dentro do prazo.
+        </p>
+
+        <!-- Aviso condicional sobre limites -->
+        <p id="sweeping-limits-notice"
+           th:if="${isRecurringConsent and hasSweepingConfiguration}"
+           style="display: none;">
+            Caso os limites configurados para a transferência superem os limites disponíveis na conta, a efetivação ficará condicionada ao respectivo ajuste.
+        </p>
+
+        <!-- Aviso para Pix Automático -->
+        <p th:if="${isRecurringConsent and hasAutomaticConfiguration}">
+            Se o pagamento não for efetuado por insuficiência de saldo, novas tentativas poderão ser realizadas.<br/>
+            Pagamentos realizados após a data agendada de cobrança podem resultar em juros e multa, acrescidos aos pagamentos seguintes.
+        </p>
+
+        <!-- Aviso para Pagamentos Tradicionais -->
+        <p th:if="${!isRecurringConsent or (!hasSweepingConfiguration and !hasAutomaticConfiguration)}">
+            Para que os pagamentos sejam efetivados, você precisa ter saldo em conta nas datas agendadas.
+            Você pode cancelar qualquer pagamento<br/> agendado até um dia antes da sua efetivação.
+        </p>
+    </div>
+
+    <!-- ===============================
+         BOTÕES DE AÇÃO
+         =============================== -->
+    <div class="container-buttons">
+        <button id="cancelButton" class="btn-cancel">Cancelar</button>
+        <button id="autorizeButton"
+                class="btn-confirm"
+                disabled
+                th:text="${isPaymentConsent ? 'Confirmar pagamento' : 'Confirmar autorização'}">
+            Confirmar pagamento
+        </button>
+    </div>
+
+    <!-- ===============================
+         MODAL DE DATAS RECORRENTES
+         =============================== -->
+    <div id="customDatesModal" class="modal-overlay" style="display: none;">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h2>Datas das Recorrências</h2>
+                <button type="button" class="modal-close" onclick="window.closeCustomDatesModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <table class="modal-table">
+                    <thead>
+                    <tr>
+                        <th class="column-payment_table">Pagamento</th>
+                        <th class="column-date_table">Data</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="date, iterStat : ${consentPayment?.schedule?.custom?.dates}">
+                        <td class="payment-cell" th:text="${iterStat.index + 1}"></td>
+                        <td class="date-cell"
+                            th:with="dateString=${date}"
+                            th:text="${#strings.substring(dateString, 8, 10) + '/' + #strings.substring(dateString, 5, 7) + '/' + #strings.substring(dateString, 0, 4)}">
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- ===============================
+     MODAIS DE CONFIRMAÇÃO/ERRO
+     =============================== -->
+<div id="modalCancellation" class="modal">
+    <div class="modal-content" id="modal-cancelamento-content">
+        <h3 class="modal-title">Atenção</h3>
+        <p class="modal-text">Deseja cancelar essa transação?</p>
+        <p class="modal-text">Ao cancelar, o pagamento não será realizado.</p>
+        <div class="modal-buttons">
+            <button class="botao botao-rejeitar buttonBack">Voltar</button>
+            <button id="confirmarCancelamento" class="botao botao-aceitar validar-token">Sim, cancelar</button>
+        </div>
+    </div>
+</div>
+
+<div id="confirmTokenModal" class="modal">
+    <div class="modal-content">
+        <h3 class="modal-title">Token de confirmação</h3>
+        <p class="modal-text">Para validar a operação digite o token GenericBank.</p>
+
+        <div class="token-input-group" id="tokenInputGroup"></div>
+
+        <div class="modal-buttons">
+            <button class="botao botao-rejeitar buttonBack">Voltar</button>
+            <button id="confirmToken" class="botao botao-aceitar validar-token">Sim, aprovar</button>
+        </div>
+
+        <p id="mensagem-erro-token" class="mensagem-erro" style="display: none;"></p>
+    </div>
+</div>
+
+<!-- Modal de Erro -->
+<div th:if="${errorMessage != null}"
+     id="errorModal"
+     class="error-modal-overlay"
+     th:attr="data-redirect-uri=${redirect_uri}, data-disable-redirect=${disableRedirect}">
+
+    <div class="error-modal-box">
+        <div class="error-modal-content">
+            <h2>Atenção</h2>
+
+            <p th:text="${errorMessage}"></p>
+
+            <div th:if="${!disableRedirect and redirect_uri != null and !redirect_uri.isEmpty()}"
+                 id="redirectSection-error">
+                <p id="msg-redirect-error">
+                    Você será redirecionado de forma segura para a página da iniciadora em
+                    <span id="countdown-error" aria-live="polite">5</span> segundos.
+                </p>
+
+                <div class="error-modal-buttons">
+                    <a th:href="${redirect_uri}"
+                       id="goNowBtn-error"
+                       class="error-modal-button-primary">
+                        Ir agora
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="loading">
+    <div class="spinner"></div>
+</div>
+
+<script th:src="@{/js/modal-manager.js}"></script>
+<script th:src="@{/js/success-page.js}"></script>
+<script th:src="@{/js/currency-formatter.js}"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-br"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/base-layout}"> <!-- HERDA DO BASE -->
+
+<head>
+  <title>Resumo da Transação</title>
+</head>
+
+<body>
+
+<div layout:fragment="content">
+  <div class="page-title">Resumo da transação</div>
+
+  <!-- ===============================
+       SEÇÃO DE TRANSAÇÃO (Específica V4)
+       =============================== -->
+  <section class="summary-section">
+    <h3>Transação</h3>
+    <table class="summary-table">
+      <tbody>
+      <!-- Dados Básicos -->
+      <tr th:if="${debtorAccount != null}">
+        <th>Número da conta</th>
+        <td th:text="${debtorAccount.number}"></td>
+      </tr>
+      <tr th:if="${consentPayment != null and consentPayment.amount != null}">
+        <th>Valor</th>
+        <td class="currency-value" th:text="${consentPayment.amount}"></td>
+      </tr>
+      <tr th:if="${consentPayment != null and consentPayment.type != null}">
+        <th>Tipo de pagamento</th>
+        <td th:text="${consentPayment.type}"></td>
+      </tr>
+
+      <!-- Seleção de Conta (Lógica de Select) -->
+      <tr>
+        <th class="label-coluna">Conta debitada</th>
+        <td>
+          <div th:if="${conta_selecionada != null}" class="conta-fixa">
+            <span th:text="|Conta corrente ${conta_selecionada.number}|"></span>
+          </div>
+          <!-- (Simplifiquei o select para a POC, mantendo a lógica original) -->
+          <div th:if="${contas_disponiveis != null}">
+            <select id="debtorAccountSelect" name="conta_debitada" class="form-select">
+              <option value="">Selecione a conta</option>
+              <option th:each="conta : ${contas_disponiveis}"
+                      th:value="${conta.number}"
+                      th:text="${conta.number}"></option>
+            </select>
+          </div>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===============================
+       INFORMAÇÕES DO PAGADOR
+       =============================== -->
+  <section class="summary-section" th:if="${owner_name != null}">
+    <h3>Informações do pagador</h3>
+    <table class="summary-table">
+      <tbody>
+      <tr>
+        <th>Nome</th>
+        <td th:text="${owner_name}"></td>
+      </tr>
+      <tr>
+        <th>CPF/CNPJ</th>
+        <td th:text="${owner_identification}"></td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===============================
+       AVISO IMPORTANTE
+       =============================== -->
+  <div class="important-notice">
+    <h4>Importante</h4>
+    <p>Para que os pagamentos sejam efetivados, você precisa ter saldo em conta nas datas agendadas.
+      Você pode cancelar qualquer pagamento agendado até um dia antes da sua efetivação.</p>
+  </div>
+
+  <!-- ===============================
+       BOTÕES
+       =============================== -->
+  <div class="container-buttons">
+    <button id="cancelButton" class="btn-cancel">Cancelar</button>
+    <button id="autorizeButton" class="btn-confirm" disabled>Confirmar pagamento</button>
+  </div>
+</div>
+
+</body>
+</html>

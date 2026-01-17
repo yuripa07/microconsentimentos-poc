@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-br"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/base-layout}">
+
+<head>
+  <title>Transferência Inteligente</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+  <div class="page-title">Autorizar Transferências Inteligentes (V5)</div>
+
+  <!-- Aviso Específico da V5 -->
+  <div class="important-notice">
+    <h4>Regra de Sweeping</h4>
+    <p>As transferências inteligentes apenas serão autorizadas para contas do mesmo titular.</p>
+  </div>
+
+  <!-- Seção de Limites (Exclusiva da V5) -->
+  <section class="summary-section">
+    <h3>Meus limites transacionais</h3>
+    <table class="summary-table">
+      <tbody>
+      <tr>
+        <th>Limite Global</th>
+        <td class="currency-value" th:text="${globalLimit}"></td>
+      </tr>
+      <tr>
+        <th>Limite Diário</th>
+        <td class="currency-value" th:text="${dailyLimit}"></td>
+      </tr>
+      <tr>
+        <th>Tipo de Pagamento</th>
+        <td>Pix (Sweeping)</td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Seção Comum de Conta -->
+  <section class="summary-section">
+    <h3>Dados da Conta</h3>
+    <table class="summary-table">
+      <tbody>
+      <tr th:if="${debtorAccount != null}">
+        <th>Conta de Origem</th>
+        <td th:text="${debtorAccount.number}"></td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="container-buttons">
+    <button class="btn-cancel">Cancelar</button>
+    <button class="btn-confirm">Autorizar Sweeping</button>
+  </div>
+</div>
+
+<!--
+    Exemplo de injeção de script específico:
+    Se a V5 precisasse de um JS só dela, colocaríamos aqui.
+-->
+<th:block layout:fragment="page-scripts">
+  <script>
+    console.log("Carregando scripts específicos da V5...");
+  </script>
+</th:block>
+
+</body>
+</html>
